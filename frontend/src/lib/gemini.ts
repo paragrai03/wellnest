@@ -1,23 +1,23 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 
-const GEMINI_API_KEY = 'AIzaSyAdff5iMLP_z9CbdYqSCb5m6ObjYvqMPrY';
+const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
+
+if (!GEMINI_API_KEY) {
+  console.error('VITE_GEMINI_API_KEY is not set in environment variables');
+}
 
 class GeminiService {
   private genAI: GoogleGenerativeAI;
   private model: any;
 
   constructor() {
+    if (!GEMINI_API_KEY) {
+      throw new Error('Gemini API key is not configured. Please set VITE_GEMINI_API_KEY in your .env file.');
+    }
     this.genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-    this.model = this.genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-  }
-
-  async sendMessage(message: string, context?: string[]): Promise<{
-    response: string;
-    riskLevel: 'low' | 'medium' | 'high';
-    suggestedActions: string[];
-  }> {
-    try {
-      const systemPrompt = `You are WellNest AI, a compassionate mental health companion for college students. 
+    this.model = this.genAI.getGenerativeModel({ 
+      model: 'gemini-2.5-flash',
+      systemInstruction: `You are WellNest AI, a compassionate mental health companion for college students. 
       
       Guidelines:
       - Be empathetic, supportive, and non-judgmental
@@ -28,15 +28,23 @@ class GeminiService {
       - If someone mentions self-harm, suicide, or crisis, immediately flag as high risk
       - Always respond with natural, conversational text - do NOT use JSON format
       
-      Please respond naturally and conversationally to help the user.`;
+      Please respond naturally and conversationally to help the user.`
+    });
+  }
 
+  async sendMessage(message: string, context?: string[]): Promise<{
+    response: string;
+    riskLevel: 'low' | 'medium' | 'high';
+    suggestedActions: string[];
+  }> {
+    try {
       const fullPrompt = context && context.length > 0 
-        ? `${systemPrompt}\n\nConversation context:\n${context.join('\n')}\n\nUser message: ${message}`
-        : `${systemPrompt}\n\nUser message: ${message}`;
+        ? `Conversation context:\n${context.join('\n')}\n\nUser message: ${message}`
+        : `User message: ${message}`;
 
       const result = await this.model.generateContent(fullPrompt);
       const response = await result.response;
-      const text = response.text();
+      const text = await response.text();
 
       // Always use fallback parsing since we're not requesting JSON format
       return {
@@ -44,9 +52,31 @@ class GeminiService {
         riskLevel: this.assessRiskLevel(text, message),
         suggestedActions: this.generateSuggestedActions(text, message)
       };
-    } catch (error) {
+    } catch (error: any) {
       console.error('Gemini API error:', error);
-      throw new Error('Unable to process your message right now. Please try again.');
+
+      const errorMessage =
+        error?.message ||
+        (typeof error === 'string' ? error : undefined) ||
+        'Unable to process your message right now. Please try again.';
+
+      if (errorMessage.toLowerCase().includes('api key expired') || errorMessage.toLowerCase().includes('expired')) {
+        throw new Error('API key expired. Please renew your Google Generative AI API key and update VITE_GEMINI_API_KEY.');
+      }
+      if (errorMessage.includes('API key') || errorMessage.includes('authentication')) {
+        throw new Error('API key is invalid or not configured. Please verify VITE_GEMINI_API_KEY in your environment variables.');
+      }
+      if (errorMessage.includes('429') || errorMessage.toLowerCase().includes('quota')) {
+        throw new Error('API quota exceeded. Please try again later.');
+      }
+      if (errorMessage.includes('401') || errorMessage.includes('403')) {
+        throw new Error('API key authentication failed. Please verify your API key is valid and has the necessary permissions.');
+      }
+      if (errorMessage.toLowerCase().includes('network') || errorMessage.toLowerCase().includes('fetch')) {
+        throw new Error('Network connection error. Please check your internet connection.');
+      }
+
+      throw new Error(errorMessage);
     }
   }
 

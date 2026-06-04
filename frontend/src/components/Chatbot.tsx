@@ -10,8 +10,6 @@ import { geminiService } from "../lib/gemini";
 import { textToSpeechService } from "../lib/textToSpeech";
 import { useUser } from "../hooks/useUserData";
 import { useToast } from "../hooks/use-toast";
-import { Canvas } from "@react-three/fiber";
-import Field from "./Field";
 
 interface Message {
   id: string;
@@ -202,27 +200,8 @@ const Chatbot = () => {
   }, []);
 
   return (
-    <div className="flex w-full h-screen bg-gradient-to-br from-slate-50 to-blue-50">
-      {/* 3D Character Section */}
-      <div className="flex-1 relative">
-        <Canvas shadows camera={{ position: [0, 0, 8], fov: 42 }}>
-          <color attach="background" args={["#f8fafc"]} />
-          <Field isSpeaking={isSpeaking} />
-        </Canvas>
-
-        {/* 3D Section Header */}
-        <div className="absolute top-6 left-6 bg-white/90 backdrop-blur-sm rounded-xl p-4 shadow-lg">
-          <h2 className="text-xl font-bold text-gray-800 mb-1">
-            Meet Your AI Companion
-          </h2>
-          <p className="text-sm text-gray-600">
-            Interactive 3D mental health assistant
-          </p>
-        </div>
-      </div>
-
-      {/* Chat Section */}
-      <div className="w-96 bg-white shadow-2xl flex flex-col">
+    <div className="min-h-screen w-full bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-3xl bg-white shadow-2xl flex flex-col">
         {/* Chat Header */}
         <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6">
           <div className="flex items-center justify-between">
